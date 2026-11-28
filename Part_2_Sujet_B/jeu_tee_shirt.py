@@ -5,9 +5,9 @@ import random
 # ----------------------------------------------------------------------------
 # 1. Les paramètres du jeu
 # ----------------------------------------------------------------------------
-NB_AGENTS = 100        # nombre pair, pour que tout le monde ait un partenaire
-TAILLE_MEMOIRE = 5     # nombre de tours dont un agent se souvient
-TOURS_MAX = 1000       # on s'arrête là si le consensus n'est pas atteint
+NB_AGENTS = 100        
+TAILLE_MEMOIRE = 5     
+TOURS_MAX = 1000       
 
 ROUGE = "rouge"
 BLEU = "bleu"
@@ -17,15 +17,17 @@ BLEU = "bleu"
 # 2. Un agent : une couleur et une mémoire
 # ----------------------------------------------------------------------------
 class Agent:
-    def __init__(self, couleur):
+    def __init__(self, couleur, taille_memoire=TAILLE_MEMOIRE, tetu=False):
         self.couleur = couleur
+        self.taille_memoire = taille_memoire  # étape 3 : peut varier d'une partie à l'autre
+        self.tetu = tetu                      # étape 3 : un têtu ne change jamais de couleur
         # Chaque souvenir est un triplet : (ma couleur, couleur du partenaire, gain)
         self.memoire = []
 
     def retenir(self, couleur_partenaire, gain):
         """Ajoute le tour qui vient d'être joué ; oublie le plus ancien si c'est plein."""
         self.memoire.append((self.couleur, couleur_partenaire, gain))
-        if len(self.memoire) > TAILLE_MEMOIRE:
+        if len(self.memoire) > self.taille_memoire:
             self.memoire.pop(0)
 
 
@@ -74,12 +76,12 @@ def regle_copie_dernier(agent):
 
 def regle_majorite_ponderee(agent):
     """Majorité pondérée par la récence : comme la majorité simple, mais un partenaire compte
-    d'autant plus qu'il est récent. Le plus récent vaut TAILLE_MEMOIRE points (5),
+    d'autant plus qu'il est récent. Le plus récent vaut taille_memoire points (5 par défaut),
     celui d'avant 4, ... et le plus ancien 1."""
     points_rouge = 0
     points_bleu = 0
     for age, (_, partenaire, _) in enumerate(reversed(agent.memoire)):  # age 0 = le plus récent
-        poids = TAILLE_MEMOIRE - age
+        poids = agent.taille_memoire - age
         if partenaire == ROUGE:
             points_rouge += poids
         else:
@@ -118,7 +120,8 @@ def jouer_un_tour(agents, regle):
 
     # d) Mise à jour SIMULTANÉE : on calcule toutes les nouvelles couleurs d'abord,
     #    puis on les applique, pour que personne ne profite des changements des autres.
-    nouvelles_couleurs = [regle(agent) for agent in agents]
+    #    (étape 3 : un agent têtu garde sa couleur, sa règle n'est pas appelée)
+    nouvelles_couleurs = [agent.couleur if agent.tetu else regle(agent) for agent in agents]
     for agent, couleur in zip(agents, nouvelles_couleurs):
         agent.couleur = couleur
 
@@ -130,11 +133,22 @@ def tout_le_monde_pareil(agents):
 # ----------------------------------------------------------------------------
 # 5. Une partie complète
 # ----------------------------------------------------------------------------
-def jouer_une_partie(regle, graine, trace=False):
+def jouer_une_partie(regle, graine, trace=False, nb_tetus=0, taille_memoire=TAILLE_MEMOIRE):
     """Joue jusqu'au consensus. Renvoie (nombre de tours, couleur gagnante, nb de rouges au départ).
-    Si le consensus n'est pas atteint avant TOURS_MAX : (None, None, nb de rouges au départ)."""
+    Si le consensus n'est pas atteint avant TOURS_MAX : (None, None, nb de rouges au départ).
+
+    Étape 3 :
+    - nb_tetus : les nb_tetus premiers agents sont têtus ET rouges : ils ne changent jamais de couleur.
+    - taille_memoire : nombre de tours dont chaque agent se souvient.
+    Avec les valeurs par défaut (0 têtu, mémoire de 5), c'est exactement le jeu des étapes 1 et 2."""
     random.seed(graine)  # la graine fixe tout le hasard de la partie
-    agents = [Agent(random.choice([ROUGE, BLEU])) for _ in range(NB_AGENTS)]
+    couleurs = [random.choice([ROUGE, BLEU]) for _ in range(NB_AGENTS)]  # même tirage qu'avant
+    agents = []
+    for i, couleur in enumerate(couleurs):
+        if i < nb_tetus:
+            agents.append(Agent(ROUGE, taille_memoire, tetu=True))
+        else:
+            agents.append(Agent(couleur, taille_memoire))
     rouges_au_depart = sum(1 for agent in agents if agent.couleur == ROUGE)
 
     for tour in range(1, TOURS_MAX + 1):
@@ -158,11 +172,17 @@ def main():
     parser.add_argument("--regle", choices=REGLES, required=True)
     parser.add_argument("--graine", type=int, required=True, help="fixe le hasard de la partie")
     parser.add_argument("--trace", action="store_true", help="affiche chaque tour")
+    parser.add_argument("--tetus", type=int, default=0,
+                        help="étape 3 : pourcentage d'agents têtus (rouges, ne changent jamais)")
+    parser.add_argument("--memoire", type=int, default=TAILLE_MEMOIRE,
+                        help="étape 3 : nombre de tours dont chaque agent se souvient")
     args = parser.parse_args()
 
-    tours, gagnante, rouges_au_depart = jouer_une_partie(REGLES[args.regle], args.graine, args.trace)
+    nb_tetus = round(NB_AGENTS * args.tetus / 100)
+    tours, gagnante, rouges_au_depart = jouer_une_partie(
+        REGLES[args.regle], args.graine, args.trace, nb_tetus, args.memoire)
 
-    print(f"Règle : {args.regle} | graine : {args.graine}")
+    print(f"Règle : {args.regle} | graine : {args.graine} | têtus : {nb_tetus} | mémoire : {args.memoire}")
     print(f"Au départ : {rouges_au_depart} rouges, {NB_AGENTS - rouges_au_depart} bleus")
     if tours is None:
         print(f"Pas de consensus après {TOURS_MAX} tours.")

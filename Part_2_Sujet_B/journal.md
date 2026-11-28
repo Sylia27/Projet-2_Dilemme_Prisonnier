@@ -28,6 +28,10 @@ Nous testons d'abord les 2 régles avec la même graine et on la fera varier par
 **Règle 2 : plus forte récompense cumulée** 
 L'agent additionne les gains obtenus avec chaque couleur qu'il a portée dans sa mémoire et prend la couleur qui a le plus rapporté. En cas d'égalité, il tire au hasard.
 Elle devrait bien marcher quand l'agent a porté les deux couleurs récemment.Elle devrait mal marcher quand l'agent n'a porté qu'une couleur, car il ne sait rien de l'autre elle vaut 0 point par défaut. Un agent qui perd à chaque tour a alors 0 point partout (égalité), et c'est le tirage au hasard qui le fait essayer l'autre couleur.
+## Relancer le jeu de l'étpae 1 
+- python jeu_tee_shirt.py --regle majorite --graine 42
+- python jeu_tee_shirt.py --regle recompense --graine 42
+- python jeu_tee_shirt.py --regle majorite --graine 42 --trace 
 ### Résultats:
 ![Capture d'écran qui montre le résultat du jeu avec les 2 régles différentes graine=42](Result_Part_1_graine_42.png)
 ![Capture d'écran qui montre le résultat du jeu avec les 2 régles différentes graine=4](Resulet_Part_1_graine_4.png)
@@ -88,7 +92,7 @@ Commande : `python experience_etape2.py`
 ### Modifications retenues et justification
 - **Têtus** : si on met des têtus de couleurs différentes, le consensus est impossible, donc tous les têtus sont rouges. On observe ainsi si une minorité têtue entraîne tous les autres vers sa couleur.
 - **Mémoire** : la mémoire est le paramètre dont dépendent toutes nos règles de mise à jour ; on regarde à quel point sa taille change l'issue du jeu.
-Je fais deux modifications car je suis seule.
+
 
 ### Protocole
 - Règles testées : majorité simple, récompense cumulée, majorité pondérée (la copie du dernier est exclue : elle ne converge jamais).
@@ -111,7 +115,47 @@ Je fais deux modifications car je suis seule.
 - Selon la règle : la majorité pondérée donne peu de poids aux vieux souvenirs, donc allonger la mémoire devrait lui changer peu de chose.
 
 ### Résultats
+Commande : `python experience_etape3.py` (graines 0 à 999, 3 règles, parties limitées à 1000 tours).
+Les médianes sont calculées sur les parties qui convergent.
 
+**Têtus (tous rouges, ils ne changent jamais)**
+![Resultats avec tetus](rslt_tetus.png)
+![Resultats mémoire](rslt_memoire.png)
+| Proportion de têtus | Majorité simple | Récompense cumulée | Majorité pondérée |
+|---|---|---|---|
+| 0 % | 1000/1000, médiane 17 | 1000/1000, médiane 46 | 1000/1000, médiane 16 |
+| 5 % | 951/1000, médiane 14 | 758/1000, médiane 41 | 981/1000, médiane 12 |
+| 10 % | 1000/1000, médiane 11 | 936/1000, médiane 36 | 1000/1000, médiane 10 |
+| 20 % | 1000/1000, médiane 8 | 999/1000, médiane 27 | 1000/1000, médiane 7 |
+
+![Têtus : taux de convergence et médiane des tours](graphique_5_tetus.png)
+
+**Mémoire (sans têtus)**
+
+| Longueur de la mémoire | Majorité simple | Récompense cumulée | Majorité pondérée |
+|---|---|---|---|
+| 1 | 0/1000 | 993/1000, médiane 206 | 0/1000 |
+| 3 | 1000/1000, médiane 18 | 1000/1000, médiane 26 | 1000/1000, médiane 26 |
+| 5 (base) | 1000/1000, médiane 17 | 1000/1000, médiane 46 | 1000/1000, médiane 16 |
+| 10 | 1000/1000, médiane 19 | 977/1000, médiane 260 | 1000/1000, médiane 15 |
+
+![Mémoire : taux de convergence et médiane des tours](graphique_6_memoire.png)
 
 ### Comparaison avec les prédictions
 
+**Têtus**
+- « Le nombre de tours diminue quand la proportion de têtus augmente » : confirmée pour les trois règles (par exemple 46 → 27 tours pour la récompense cumulée entre 0 % et 20 %).
+- « Avec peu de têtus, une partie des parties ne converge pas, et le taux remonte avec la proportion » : confirmée. À 5 %, seules 76 % des parties convergent pour la récompense cumulée ; à 20 %, presque toutes convergent. À 0 % le taux vaut 100 % parce que le consensus peut se faire vers le rouge ou le bleu ; avec des têtus rouges, seul le rouge est possible.
+- « La majorité pondérée est la plus sensible, la récompense cumulée laisse plus de chance aux têtus » : infirmée. C'est la récompense cumulée qui bloque le plus (76 % à 5 %), contre 95 % pour la majorité simple et 98 % pour la majorité pondérée.
+- Explication possible: un agent bleu qui n'a jamais porté le rouge a 0 point pour le rouge. La récompense cumulée ne le fait changer que si le bleu ne lui a rien rapporté sur toute sa mémoire, ce qui est plus rare que « 3 partenaires rouges sur 5 » pour les majorités.
+
+
+**Mémoire**
+- « Mémoire courte (3) : plus lent » : confirmée seulement pour la majorité pondérée (16 → 26 tours). Pour la majorité simple, l'écart est négligeable (17 → 18). Pour la récompense cumulée, c'est l'inverse : elle devient plus rapide (46 → 26).
+- « Mémoire longue (10) : plus stable mais plus lente à s'adapter, écarts modérés » : confirmée pour la majorité simple (17 → 19) et la majorité pondérée (16 → 15), qui changent peu. Infirmée pour la récompense cumulée : l'écart est énorme (46 → 260 tours) et 23 parties sur 1000 ne convergent pas en 1000 tours.
+- « Mémoire de 1 : la majorité simple et la majorité pondérée se comportent comme la copie du dernier, donc jamais de consensus » : confirmée (0/1000 pour les deux). « La récompense cumulée converge, lentement » : confirmée (993/1000, médiane 206). La partie « la couleur gagnante ressemble à un tirage au sort » n'a pas été mesurée.
+- « La majorité pondérée change peu quand on allonge la mémoire » : confirmée (16 → 15 entre 5 et 10).
+
+**Explications possibles**
+- Majorité pondérée avec une mémoire de 3 : les poids 3, 2, 1 totalisent 6 (un nombre pair), donc une égalité (3 contre 2 + 1) arrive souvent et déclenche un tirage au hasard. Avec 5 tours (15 points) ou 10 tours (55 points), les totaux sont impairs . Cela expliquerait pourquoi seule la majorité pondérée devient nettement plus lente à 3.
+- Récompense cumulée avec une mémoire longue : les gains s'accumulent sur 10 tours, donc un agent garde longtemps une couleur qui lui a rapporté des points, même si elle ne marche plus. Avec une mémoire courte, il oublie vite et change plus facilement.
