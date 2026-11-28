@@ -38,3 +38,48 @@ Si on se base uniquement sur ces résultats, on constate que la couleur dominant
  ![Nuage de points qui montre le nombre de tours nécessaires pour arriver à un consensus selon la valeu de la graine](graphique_2_duree.png)
  Ce graphique place chaque graine (horizontalement) selon le nombre de tours nécessaires pour que les 100 agents portent la même couleur (verticalement), avec un nuage par règle et une ligne pour la médiane. On constate que les 1000 parties convergent pour les deux règles, avec une médiane de 17 tours pour la majorité simple (maximum 41) contre 46 pour la récompense cumulée (maximum 178), et que les points ne montent ni ne descendent quand la graine augmente. On en conclut que la majorité simple converge plus vite et de façon plus régulière que la récompense cumulée, et que le numéro de la graine n'a aucun effet sur la durée.
 
+## Partie 2 
+# Protocole:
+le même qu'à la premiére étape avec les 2 régles suivantes en plus.
+**Régles ajoutées**:
+**Copier le dernier partenaire**:
+l'agent regarde la derniére ligne de sa mémoire et prends la couleur du partenaire donc seul le dernier tour compte.Je suppose qu'elle convergera moins vite que la majorité simple.
+**Majorité pondérée par la récence**:
+le même principe que pour la majorité simple mais plus le partenaire recontré est récent plus il compte.La rencontre la plus récente pése 5, la précedente 4 puis 3,2 et 1 pour la plus ancienne.En cas d'égalité on tire au hasard. Je suppose qu'elle convegera plus rapidement que la plus forte récompense cumulée.
+Exemple:mémoire du plus ancien au plus récent = [rouge,rouge,rouge,bleu,bleu]
+pour le rouge : 1+2+3=6
+pour le bleu: 4+5=9
+l'agent prendra alors le bleu. 
+# Résultats
+![Resultats des 2 nouvelles régles avec graine = 42](Result_part_2.png)
+La régle "copier le dernier partenaire" ne converge jamais le nombre des rouges au départ et des bleus ne change jamais au fil des 1000 tours. Comme on copie le dernier partenaire chaque paire rouge et bleu échange ses couleuurs  et dans les paires de la même couleur rien ne change ce qui fait que le total ne change jamais.
+
+### Comparaison des 4 règles sur 1000 graines (0 à 999)
+Commande : `python experience_etape2.py`
+
+| | Majorité simple | Récompense cumulée | Copie du dernier | Majorité pondérée |
+|---|---|---|---|---|
+| Parties qui convergent | 1000/1000 | 1000/1000 | 0/1000 | 1000/1000 |
+| Tours (médiane, min, max) | 17, 8, 41 | 46, 15, 178 | aucun consensus | 16, 8, 49 |
+| La couleur dominante au départ gagne | 838/929 (90 %) | 773/929 (83 %) | sans objet | 874/929 (94 %) |
+| Rouge / bleu gagnent | 506 / 494 | 497 / 503 | sans objet | 521 / 479 |
+
+![Couleur gagnante selon le nombre de rouges au départ, 4 règles](graphique_3_depart_et_vainqueur_etape2.png)
+
+**Ce que représente le graphique:** Chaque point est une partie (une graine). Horizontalement, le nombre de rouges au départ ; en haut, les parties gagnées par le rouge, en bas celles gagnées par le bleu. Un panneau par règle.
+
+**Ce qu'on constate:** Pour la majorité simple, la récompense cumulée et la majorité pondérée, les points rouges sont presque tous à droite de la ligne des 50 et les bleus à gauche. La couleur dominante au départ gagne 90 %, 83 % et 94 % des parties. Les exceptions sont proches de la ligne : le plus grand avantage de départ renversé est de 5 agents (sur 50) pour la majorité simple, 7 pour la récompense, 3 pour la majorité pondérée. Le panneau de la copie du dernier est vide, car aucune partie n'atteint le consensus.
+
+**Ce qu'on conclut:** Quelle que soit la règle qui converge, c'est le départ qui oriente le résultat, et le hasard décide surtout près de l'équilibre. Aucune couleur n'est favorisée en soi. La majorité pondérée est un peu plus fidèle au départ que la majorité simple, et la récompense cumulée l'est moins.
+
+![Nombre de tours avant consensus selon la graine, 4 règles](graphique_4_duree_etape2.png)
+
+**Ce que représente le graphique:** Chaque point est une graine : le nombre de tours nécessaires pour que les 100 agents portent la même couleur, avec la médiane en trait plein. Les quatre panneaux ont la même échelle verticale. Les croix en haut du panneau de la copie du dernier signalent les parties sans consensus en 1000 tours.
+
+**Ce qu'on constate:** La majorité simple (médiane 17) et la majorité pondérée (médiane 16) sont rapides et regroupées. La récompense cumulée est plus lente et plus dispersée (médiane 46, jusqu'à 178 tours). La copie du dernier n'a que des croix : 1000 parties sur 1000 sans consensus. Dans aucun panneau les points ne montent ni ne descendent avec le numéro de la graine.
+
+**Ce qu'on conclut:** La majorité pondérée et la majorité simple vont à peu près aussi vite, et beaucoup plus vite que la récompense cumulée. Pour la sûreté : 1000/1000 pour les trois règles qui utilisent plusieurs rencontres, 0/1000 pour la copie du dernier. La graine n'a pas d'effet sur la durée.
+
+### Prédictions et résultats
+- Copie du dernier : « elle convergera moins vite que la majorité simple » → infirmée. Elle ne converge jamais.
+- Majorité pondérée : « elle convergera plus rapidement que la récompense cumulée » → confirmée (médiane 16 contre 46, maximum 49 contre 178).

@@ -20,19 +20,25 @@ import matplotlib.pyplot as plt
 
 import jeu_tee_shirt as jeu
 
-NOM_REGLE = {"majorite": "Majorité simple", "recompense": "Récompense cumulée"}
+NOM_REGLE = {"majorite": "Majorité simple", "recompense": "Récompense cumulée",
+             "copie_dernier": "Copie du dernier partenaire",
+             "majorite_ponderee": "Majorité pondérée par la récence"}
+REGLES_ETAPE_1 = ("majorite", "recompense")
 COULEUR_TEESHIRT = {jeu.ROUGE: "#d93a3a", jeu.BLEU: "#2a6fdb"}   # points du graphique 1
-COULEUR_REGLE = {"majorite": "#6a4ce2", "recompense": "#f47230"}  # points du graphique 2
+COULEUR_REGLE = {"majorite": "#6a4ce2", "recompense": "#f47230",
+                 "copie_dernier": "#1b9e8a", "majorite_ponderee": "#d6409f"}  # points du graphique 2
 ENCRE, ENCRE_DOUCE, GRILLE = "#191919", "#666666", "#e6e6e6"
 
 
 # ----------------------------------------------------------------------------
 # 1. Jouer les parties : une par graine et par règle
 # ----------------------------------------------------------------------------
-def jouer_toutes_les_graines(graines):
-    """Renvoie {règle: [(graine, tours, gagnante, rouges_au_depart), ...]}."""
+def jouer_toutes_les_graines(graines, noms_regles=REGLES_ETAPE_1):
+    """Renvoie {règle: [(graine, tours, gagnante, rouges_au_depart), ...]}.
+    tours et gagnante valent None si la partie n'a pas convergé avant TOURS_MAX."""
     resultats = {}
-    for nom, regle in jeu.REGLES.items():
+    for nom in noms_regles:
+        regle = jeu.REGLES[nom]
         resultats[nom] = []
         for graine in graines:
             tours, gagnante, rouges = jeu.jouer_une_partie(regle, graine)
@@ -54,17 +60,20 @@ def couleur_dominante_au_depart(rouges):
 # ----------------------------------------------------------------------------
 def resume_texte(resultats):
     for nom, parties in resultats.items():
-        avec_dominante = [p for p in parties if couleur_dominante_au_depart(p[3]) is not None]
+        convergees = [p for p in parties if p[1] is not None]
+        avec_dominante = [p for p in convergees if couleur_dominante_au_depart(p[3]) is not None]
         gagne = [p for p in avec_dominante if p[2] == couleur_dominante_au_depart(p[3])]
-        tours = [p[1] for p in parties]
-        rouge = sum(1 for p in parties if p[2] == jeu.ROUGE)
+        tours = [p[1] for p in convergees]
+        rouge = sum(1 for p in convergees if p[2] == jeu.ROUGE)
         print(f"\n=== {NOM_REGLE[nom]} ({len(parties)} parties) ===")
-        print(f"Parties qui ont convergé : {sum(1 for t in tours if t is not None)}/{len(parties)}")
+        print(f"Parties qui ont convergé : {len(convergees)}/{len(parties)}")
+        if not convergees:
+            continue
         print(f"Départ à égalité parfaite (pas de couleur dominante) : "
-              f"{len(parties) - len(avec_dominante)} parties")
+              f"{len(convergees) - len(avec_dominante)} parties")
         print(f"La couleur dominante au départ gagne : {len(gagne)}/{len(avec_dominante)} "
               f"({100 * len(gagne) / len(avec_dominante):.0f} %)")
-        print(f"Couleur gagnante : rouge {rouge}, bleu {len(parties) - rouge}")
+        print(f"Couleur gagnante : rouge {rouge}, bleu {len(convergees) - rouge}")
         print(f"Tours pour converger : médiane {statistics.median(tours):.0f}, "
               f"min {min(tours)}, max {max(tours)}")
 
@@ -84,12 +93,18 @@ def style_axes(ax):
 
 
 def graphique_depart_et_vainqueur(resultats, fichier):
-    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2), sharey=True, sharex=True)
+    nb_lignes = (len(resultats) + 1) // 2   # 2 graphiques par ligne
+    fig, axes = plt.subplots(nb_lignes, 2, figsize=(13, 5.2 * nb_lignes), sharey=True, sharex=True,
+                             squeeze=False)
+    axes = axes.flatten()
+    for ax in axes[len(resultats):]:
+        ax.axis("off")  # case vide si le nombre de règles est impair
     decalage = random.Random(0)  # petit décalage vertical pour que les points ne se superposent pas
-    titres = []
     for ax, (nom, parties) in zip(axes, resultats.items()):
         style_axes(ax)
         for graine, tours, gagnante, rouges in parties:
+            if gagnante is None:
+                continue  # pas de consensus : rien à placer
             y = (1 if gagnante == jeu.ROUGE else 0) + decalage.uniform(-0.17, 0.17)
             ax.scatter(rouges, y, s=55, color=COULEUR_TEESHIRT[gagnante], alpha=0.75,
                        edgecolor="white", linewidth=0.8)
@@ -99,10 +114,12 @@ def graphique_depart_et_vainqueur(resultats, fichier):
         ax.set_ylim(-0.55, 1.55)
         ax.set_xlabel("nombre de rouges au départ (sur 100)", color=ENCRE_DOUCE, fontsize=11.5)
 
-        avec_dominante = [p for p in parties if couleur_dominante_au_depart(p[3]) is not None]
-        gagne = sum(1 for p in avec_dominante if p[2] == couleur_dominante_au_depart(p[3]))
         ax.set_title(NOM_REGLE[nom],
                      loc="left", fontsize=12.5, color=ENCRE, fontweight="bold")
+        nb_sans_consensus = sum(1 for p in parties if p[2] is None)
+        if nb_sans_consensus == len(parties):
+            ax.text(0.5, 0.5, f"aucune partie n'a atteint le consensus\n(0 sur {len(parties)})",
+                    transform=ax.transAxes, ha="center", va="center", fontsize=13, color=ENCRE_DOUCE)
         ax.text(jeu.NB_AGENTS / 2 - 0.4, 1.47, "plus de bleus au départ", ha="right", va="top",
                 fontsize=10, color=ENCRE_DOUCE)
         ax.text(jeu.NB_AGENTS / 2 + 0.4, 1.47, "plus de rouges au départ", ha="left", va="top",
@@ -154,7 +171,7 @@ def graphique_duree(resultats, fichier):
 # ----------------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description="Faire varier la graine")
-    parser.add_argument("--nb-graines", type=int, default=1000, help="graines 0 à nb-1")
+    parser.add_argument("--nb-graines", type=int, default=200, help="graines 0 à nb-1")
     args = parser.parse_args()
 
     resultats = jouer_toutes_les_graines(range(args.nb_graines))

@@ -2,37 +2,39 @@
 import argparse
 import random
 
-
-NB_AGENTS = 100        
-TAILLE_MEMOIRE = 5     
-TOURS_MAX = 1000       
+# ----------------------------------------------------------------------------
+# 1. Les paramètres du jeu
+# ----------------------------------------------------------------------------
+NB_AGENTS = 100        # nombre pair, pour que tout le monde ait un partenaire
+TAILLE_MEMOIRE = 5     # nombre de tours dont un agent se souvient
+TOURS_MAX = 1000       # on s'arrête là si le consensus n'est pas atteint
 
 ROUGE = "rouge"
 BLEU = "bleu"
 
 
 # ----------------------------------------------------------------------------
-# 1. Un agent : une couleur et une mémoire
+# 2. Un agent : une couleur et une mémoire
 # ----------------------------------------------------------------------------
 class Agent:
     def __init__(self, couleur):
         self.couleur = couleur
-        #  triplet : (ma couleur, couleur du partenaire, gain)
+        # Chaque souvenir est un triplet : (ma couleur, couleur du partenaire, gain)
         self.memoire = []
 
     def retenir(self, couleur_partenaire, gain):
-        """Ajoute le tour qui vient d'être joué et oublie le plus ancien si c'est plein"""
+        """Ajoute le tour qui vient d'être joué ; oublie le plus ancien si c'est plein."""
         self.memoire.append((self.couleur, couleur_partenaire, gain))
         if len(self.memoire) > TAILLE_MEMOIRE:
             self.memoire.pop(0)
 
 
 # ----------------------------------------------------------------------------
-# 2. Les deux règles de mise à jour : de la mémoire vers une couleur
+# 3. Les deux règles de mise à jour : de la mémoire vers une couleur
 #    En cas d'égalité, l'agent tire sa couleur au hasard.
 # ----------------------------------------------------------------------------
 def regle_majorite(agent):
-    """Majorité simple """
+    """Majorité simple : on prend la couleur que les partenaires portaient le plus souvent."""
     couleurs_vues = [partenaire for (_, partenaire, _) in agent.memoire]
     nb_rouge = couleurs_vues.count(ROUGE)
     nb_bleu = couleurs_vues.count(BLEU)
@@ -41,11 +43,11 @@ def regle_majorite(agent):
         return ROUGE
     if nb_bleu > nb_rouge:
         return BLEU
-    return random.choice([ROUGE, BLEU])  # en cas d'égalité
+    return random.choice([ROUGE, BLEU])  # égalité
 
 
 def regle_recompense(agent):
-    """Plus forte récompense cumulée """
+    """Plus forte récompense cumulée : on prend la couleur qui m'a rapporté le plus de points."""
     gain_rouge = 0
     gain_bleu = 0
     for (ma_couleur, _, gain) in agent.memoire:
@@ -58,30 +60,64 @@ def regle_recompense(agent):
         return ROUGE
     if gain_bleu > gain_rouge:
         return BLEU
-    return random.choice([ROUGE, BLEU])  # en cas d'égalité
-
-
-REGLES = {"majorite": regle_majorite, "recompense": regle_recompense}
+    return random.choice([ROUGE, BLEU])  # égalité
 
 
 # ----------------------------------------------------------------------------
-# 3. Un tour de jeu : former les paires, calculer les gains, mettre à jour
+# 3 bis. Les deux règles de l'étape 2 (absentes du cours)
+# ----------------------------------------------------------------------------
+def regle_copie_dernier(agent):
+    """Copie du dernier partenaire : on prend la couleur de la dernière personne rencontrée."""
+    ma_couleur, couleur_partenaire, gain = agent.memoire[-1]  # le souvenir le plus récent
+    return couleur_partenaire
+
+
+def regle_majorite_ponderee(agent):
+    """Majorité pondérée par la récence : comme la majorité simple, mais un partenaire compte
+    d'autant plus qu'il est récent. Le plus récent vaut TAILLE_MEMOIRE points (5),
+    celui d'avant 4, ... et le plus ancien 1."""
+    points_rouge = 0
+    points_bleu = 0
+    for age, (_, partenaire, _) in enumerate(reversed(agent.memoire)):  # age 0 = le plus récent
+        poids = TAILLE_MEMOIRE - age
+        if partenaire == ROUGE:
+            points_rouge += poids
+        else:
+            points_bleu += poids
+
+    if points_rouge > points_bleu:
+        return ROUGE
+    if points_bleu > points_rouge:
+        return BLEU
+    return random.choice([ROUGE, BLEU])  # égalité
+
+
+REGLES = {
+    "majorite": regle_majorite,
+    "recompense": regle_recompense,
+    "copie_dernier": regle_copie_dernier,
+    "majorite_ponderee": regle_majorite_ponderee,
+}
+
+
+# ----------------------------------------------------------------------------
+# 4. Un tour de jeu : former les paires, calculer les gains, mettre à jour
 # ----------------------------------------------------------------------------
 def jouer_un_tour(agents, regle):
-    # a) Paires au hasard -> on mélange la liste puis on prend les agents deux par deux
+    # a) Paires au hasard : on mélange la liste, puis on prend les agents deux par deux.
     random.shuffle(agents)
     for i in range(0, len(agents), 2):
         agent_a, agent_b = agents[i], agents[i + 1]
 
-        # b) Gain : 1 si les deux portent la même couleur 0 sinon 
+        # b) Gain : 1 si les deux portent la même couleur, 0 sinon (pour les deux).
         gain = 1 if agent_a.couleur == agent_b.couleur else 0
 
-        # c) Chacun retient ce qu'il a vu
+        # c) Chacun retient ce qu'il a vu.
         agent_a.retenir(agent_b.couleur, gain)
         agent_b.retenir(agent_a.couleur, gain)
 
     # d) Mise à jour SIMULTANÉE : on calcule toutes les nouvelles couleurs d'abord,
-    #    puis on les applique, pour que personne ne profite des changements des autres
+    #    puis on les applique, pour que personne ne profite des changements des autres.
     nouvelles_couleurs = [regle(agent) for agent in agents]
     for agent, couleur in zip(agents, nouvelles_couleurs):
         agent.couleur = couleur
@@ -92,7 +128,7 @@ def tout_le_monde_pareil(agents):
 
 
 # ----------------------------------------------------------------------------
-# 4. Une partie complète
+# 5. Une partie complète
 # ----------------------------------------------------------------------------
 def jouer_une_partie(regle, graine, trace=False):
     """Joue jusqu'au consensus. Renvoie (nombre de tours, couleur gagnante, nb de rouges au départ).
@@ -115,7 +151,7 @@ def jouer_une_partie(regle, graine, trace=False):
 
 
 # ----------------------------------------------------------------------------
-# 5. Le programme : lire les arguments, jouer, afficher
+# 6. Le programme : lire les arguments, jouer, afficher
 # ----------------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(description="Jeu du tee-shirt")
