@@ -83,3 +83,35 @@ Commande : `python experience_etape2.py`
 ### Prédictions et résultats
 - Copie du dernier : « elle convergera moins vite que la majorité simple » → infirmée. Elle ne converge jamais.
 - Majorité pondérée : « elle convergera plus rapidement que la récompense cumulée » → confirmée (médiane 16 contre 46, maximum 49 contre 178).
+## Partie 3 : modifier le jeu
+
+### Modifications retenues et justification
+- **Têtus** : si on met des têtus de couleurs différentes, le consensus est impossible, donc tous les têtus sont rouges. On observe ainsi si une minorité têtue entraîne tous les autres vers sa couleur.
+- **Mémoire** : la mémoire est le paramètre dont dépendent toutes nos règles de mise à jour ; on regarde à quel point sa taille change l'issue du jeu.
+Je fais deux modifications car je suis seule.
+
+### Protocole
+- Règles testées : majorité simple, récompense cumulée, majorité pondérée (la copie du dernier est exclue : elle ne converge jamais).
+- Têtus : proportions 0 % (référence = étape 2), 5 %, 10 %, 20 % ; tous rouges, ils ne changent jamais ; consensus = tous les agents portent la même couleur (donc le rouge).
+- Mémoire : longueurs 1, 3, 5 (valeur de base) et 10.
+- Graines : 0 à 999 (mêmes graines pour toutes les valeurs) ; tours maximum : 1000.
+- Mesures : taux de parties qui convergent, médiane du nombre de tours (sur les parties qui convergent).
+- Commande : `python experience_etape3.py`
+
+### Prédictions 
+**Têtus**
+- Quand la proportion de têtus augmente, le nombre de tours va diminuer, parce que les rouges sont plus nombreux dès le départ et que les têtus tirent les autres vers le rouge.
+- Les têtus feront gagner le rouge, mais pas dans toutes les parties : avec 5 %, quand le bleu domine nettement au départ, un agent bleu voit très peu de partenaires rouges et ne change pas. Je m'attends donc à ce qu'une partie des parties ne converge pas en 1000 tours et à ce que le taux de convergence monte avec la proportion de têtus .
+- Selon la règle : la majorité pondérée est la plus fidèle au départ (94 % à l'étape 2), donc la moins capable de retourner une majorité bleue , plus de parties sans consensus avec peu de têtus. La récompense cumulée, moins fidèle au départ (83 %), devrait laisser plus de chance aux têtus.
+
+**Mémoire**
+- Mémoire courte (3) : la convergence prendra plus de temps, parce que les agents agissent de façon plus aléatoire : ils décident à partir de peu de rencontres.
+- Mémoire longue (10) : la décision est plus stable, parce que l'agent garde un long historique, mais il s'adapte plus lentement. Je suppose que 5 est un bon compromis et que les écarts restent modérés.
+- Mémoire de 1 : avec la majorité simple et la majorité pondérée, l'agent copie son dernier partenaire (le seul souvenir). Je m'attends donc au même résultat que la régle copie du dernier car chaque paire mixte échange ses couleurs. Avec la récompense cumulée, si l'agent a gagné il garde sa couleur, et s'il a perdu c'est une égalité (0 à 0), donc un tirage au hasard  je m'attends donc à ce que cette règle converge lentement.
+- Selon la règle : la majorité pondérée donne peu de poids aux vieux souvenirs, donc allonger la mémoire devrait lui changer peu de chose.
+
+### Résultats
+
+
+### Comparaison avec les prédictions
+
